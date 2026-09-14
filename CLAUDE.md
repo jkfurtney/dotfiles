@@ -26,29 +26,19 @@ installation depends on.
 
 ### Spell checking setup
 
-Two spell-checkers are configured and coexist:
+**jinx** is the only spell-checker now — auto-enabled via `text-mode-hook`,
+`rst-mode-hook`, `org-mode-hook`, `python-mode-hook`. It binds directly to
+libenchant's C API via a compiled dynamic module, so there's no subprocess
+or per-check IPC and no startup stall.
 
-- **jinx** (default) — auto-enabled via `text-mode-hook`, `rst-mode-hook`,
-  `org-mode-hook`, `python-mode-hook`.
-- **flyspell** + hunspell/ispell (fallback) — not auto-enabled, but fully
-  configured and available.
-
-Toggle either explicitly in a buffer with `C-c s j` (jinx) / `C-c s f`
-(flyspell), via `jkf/spell-checker-jinx` / `jkf/spell-checker-flyspell`.
-
-**Why two exist**: flyspell/ispell.el drive hunspell as a long-lived
-subprocess over a pipe. The first spawn (parsing the affix/dictionary
-files) is slow and used to stall Emacs on first use. Two fixes were
-layered in, in order:
-
-1. Pre-warm hunspell in the background. In the Windows `ispell` setup
-   block (search for `ispell-init-process`), an idle timer calls
-   `ispell-init-process` a couple seconds after startup so the slow spawn
-   happens before the user's first interactive spell-check. This alone
-   fixes the flyspell path and needs no extra tooling.
-2. Adopt **jinx** as the default. jinx binds directly to libenchant's C
-   API via a compiled dynamic module instead of spawning a subprocess at
-   all, so there's no per-check IPC and no startup stall to hide.
+flyspell + hunspell/ispell.el were kept installed as a fallback for a
+while after jinx became the default (flyspell/ispell.el drive hunspell as
+a long-lived subprocess over a pipe, whose first spawn — parsing the
+affix/dictionary files — used to stall Emacs on first use). That fallback,
+along with its `C-c s j`/`C-c s f` toggle (`jkf/spell-checker-jinx`/
+`jkf/spell-checker-flyspell`) and all `ispell-program-name`/hunspell setup
+in `.emacs`, has since been removed entirely — nothing depended on it and
+jinx has been reliable on its own.
 
 **Windows-specific build chain for jinx** (this is the part with sharp
 edges — worth reading before touching it again):
@@ -104,7 +94,6 @@ correctly for `en_US`.
   building it once by hand is enough to unblock `jinx-mode` for good.
 
 The local hunspell dictionary (`c:/src/dotfiles/dict-en-20260101`, tracked
-alongside `dict-en-20260101.zip`) is still what both spell-checkers use for
-`en_US` — flyspell/ispell via `ispell-hunspell-dict-paths-alist`/`DICPATH`,
-jinx via enchant's own hunspell provider picking up the same dictionary
-files through MSYS2's `mingw-w64-x86_64-hunspell-en` package.
+alongside `dict-en-20260101.zip`) is what jinx uses for `en_US`, via
+enchant's own hunspell provider picking up those dictionary files through
+MSYS2's `mingw-w64-x86_64-hunspell-en` package.

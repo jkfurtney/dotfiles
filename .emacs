@@ -66,9 +66,6 @@
                '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                  nil
                  (window-parameters (mode-line-format . none)))))
-(use-package flyspell-correct)
-(use-package flyspell-correct-popup)
-
 (defvar dotfile-dir nil "location of .emacs and other stuff")
 (defvar jkf/src-dir nil "location of src folder")
 (defvar jkf/dropbox-dir nil "location of dropbox")
@@ -79,9 +76,7 @@
 
 ;; Linux vs Windows set up.
 (if (not jkf/windows-p)
-    (progn
-      (setq ispell-program-name "hunspell")
-      (setq dotfile-dir (expand-file-name "~/src/dotfiles/")))
+    (setq dotfile-dir (expand-file-name "~/src/dotfiles/"))
   (progn
     (setq jkf/onedrive-dir "c:/Users/jason.furtney/OneDrive/")
     (setq dotfile-dir "c:/src/dotfiles/")))
@@ -106,7 +101,7 @@
 
 ;;;; packages
 
-(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser guide-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens flyspell-correct flyspell-correct-popup inheritenv eat yaml-mode jinx)
+(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser guide-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens inheritenv eat yaml-mode jinx)
   "A list of packages to ensure are installed at launch.")
 
 (setq package-selected-packages my-packages)
@@ -223,13 +218,11 @@
 (define-key isearch-mode-map (kbd "H-i") 'isearch-repeat-forward)
 
 (defun jkf/spell-correct-nearest ()
-  "Correct the nearest misspelled word, via jinx or flyspell,
-whichever is active in the current buffer."
+  "Correct the nearest misspelled word via jinx."
   (interactive)
-  (cond
-   ((bound-and-true-p jinx-mode) (jinx-correct))
-   ((bound-and-true-p flyspell-mode) (flyspell-correct-previous))
-   (t (user-error "No spell-checker is active in this buffer"))))
+  (if (bound-and-true-p jinx-mode)
+      (jinx-correct)
+    (user-error "jinx-mode is not active in this buffer")))
 (global-set-key (kbd "M-s") 'jkf/spell-correct-nearest)
 (global-set-key (kbd "C-s") 'save-buffer)
 (global-set-key (kbd "M-u") 'undo)
@@ -625,7 +618,6 @@ the resulting postscript file"
 (diminish 'auto-complete-mode)
 (diminish 'auto-fill-function)
 (diminish 'abbrev-mode)
-(diminish 'flyspell-mode)
 
 (define-key ac-completing-map (kbd "C-n") 'ac-next)
 (define-key ac-completing-map (kbd "C-p") 'ac-previous)
@@ -996,40 +988,6 @@ incriment it and write on a new line below. Leave the origional inplace"
 (setq guide-key/idle-delay 0.25)
 (guide-key-mode 1)
 
-;;;;; setup flyspell
-(defun flyspell-emacs-popup-textual (event poss word)
-  "A textual flyspell popup menu."
-  (require 'popup)
-  (let* ((corrects (if flyspell-sort-corrections
-                       (sort (car (cdr (cdr poss))) 'string<)
-                     (car (cdr (cdr poss)))))
-         (cor-menu (if (consp corrects)
-                       (mapcar (lambda (correct)
-                                 (list correct correct))
-                               corrects)
-                     '()))
-         (affix (car (cdr (cdr (cdr poss)))))
-         show-affix-info
-         (base-menu  (let ((save (if (and (consp affix) show-affix-info)
-                                     (list
-                                      (list (concat "Save affix: " (car affix))
-                                            'save)
-                                      '("Accept (session)" session)
-                                      '("Accept (buffer)" buffer))
-                                   '(("Save word" save)
-                                     ("Accept (session)" session)
-                                     ("Accept (buffer)" buffer)))))
-                       (if (consp cor-menu)
-                           (append cor-menu (cons "" save))
-                         save)))
-         (menu (mapcar
-                (lambda (arg) (if (consp arg) (car arg) arg))
-                base-menu)))
-    (cadr (assoc (popup-menu* menu :scroll-bar t) base-menu))))
-(eval-after-load "flyspell"
-      '(progn
-         (fset 'flyspell-emacs-popup 'flyspell-emacs-popup-textual)))
-
 ;; http://stackoverflow.com/questions/5194294/how-to-remove-all-newlines-from-selected-region-in-emacs
 (defun remove-newlines-in-region ()
   "Removes all newlines in the region."
@@ -1038,14 +996,6 @@ incriment it and write on a new line below. Leave the origional inplace"
     (narrow-to-region (point) (mark))
     (goto-char (point-min))
     (while (search-forward "\n" nil t) (replace-match "" nil t))))
-
-(defun jkf/add-word-at-point-to-ispell-buffer-session-localwords () (interactive)
-       (add-to-list 'ispell-buffer-session-localwords
-                    (substring-no-properties (word-at-point))))
-(with-eval-after-load 'flyspell
-  (define-key flyspell-mode-map (kbd "C-.") nil))
-
-
 
 (put 'narrow-to-region 'disabled nil)
 
@@ -1085,7 +1035,6 @@ incriment it and write on a new line below. Leave the origional inplace"
   (when (file-exists-p fname)
     (load fname)
     (global-set-key (kbd "C-c o t") 'jkf/itasca-phone-book)))
-(setq ispell-personal-dictionary "c:/src/dotfiles/jkf_ispell.txt")
 
 
 (defun wc (&optional start end)
@@ -1189,55 +1138,15 @@ incriment it and write on a new line below. Leave the origional inplace"
 
 (add-hook 'org-mode-hook 'my/org-mode-hook)
 
-(require 'ispell)
-(setq ispell-local-dictionary "en_US")
-
-
-(if jkf/windows-p
-    (progn
-      (setq ispell-program-name (locate-file "hunspell" exec-path exec-suffixes 'file-executable-p))
-      (setenv "LANG" "en_US.UTF-8")
-      (setq ispell-hunspell-dict-paths-alist '(("en_US" "c:/src/dotfiles/dict-en-20260101/en_US.aff")))
-      (setenv "DICPATH" "C:/src/dotfiles/dict-en-20260101")
-      (ispell-change-dictionary "english")
-      ;; hunspell's first startup (spawning the process + parsing the
-      ;; affix/dictionary files) is slow. Kick it off in the background
-      ;; once Emacs is idle instead of stalling the first interactive
-      ;; spell-check.
-      (run-with-idle-timer 2 nil (lambda () (ignore-errors (ispell-init-process))))))
-
-;; jinx: enchant-backed spell checker, now the default (see
+;; jinx: enchant-backed spell checker (see
 ;; text-mode-hook/rst-mode-hook/org-mode-hook/python-mode-hook above).
-;; It binds directly to libenchant's C API instead of piping through a
-;; hunspell subprocess, so there's no per-buffer startup stall. flyspell
-;; (configured above via ispell/hunspell) is kept installed as a
-;; fallback -- use `jkf/spell-checker-flyspell' to switch a buffer back
-;; to it if jinx ever misbehaves.
+;; It binds directly to libenchant's C API, with no ispell/hunspell
+;; subprocess involved.
 (use-package jinx
   :ensure t
   :diminish jinx-mode
   :config
   (setq jinx-languages "en_US"))
-
-(defun jkf/spell-checker-flyspell ()
-  "Switch the current buffer from jinx to flyspell."
-  (interactive)
-  (when (bound-and-true-p jinx-mode) (jinx-mode -1))
-  (if (derived-mode-p 'prog-mode)
-      (flyspell-prog-mode)
-    (flyspell-mode 1)))
-
-(defun jkf/spell-checker-jinx ()
-  "Switch the current buffer from flyspell to jinx."
-  (interactive)
-  (when (bound-and-true-p flyspell-mode) (flyspell-mode -1))
-  (jinx-mode 1))
-
-(global-set-key (kbd "C-c s j") 'jkf/spell-checker-jinx)
-(global-set-key (kbd "C-c s f") 'jkf/spell-checker-flyspell)
-
-
-;(setq ispell-local-dictionary-alist      '(("en_US" "[[:alpha:]]" "[^[:alpha:]]" "[\']" t ("-d" "en_US") nil iso-8859-1)))
 
 
 
