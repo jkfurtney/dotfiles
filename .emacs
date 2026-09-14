@@ -516,26 +516,6 @@ whichever is active in the current buffer."
 (setq display-time-default-load-average nil)
 ;;;; computer specific setup
 (pcase system-name
-
-  ("Luigi"
-   (setq ispell-program-name "hunspell"))
-
- ("ABITA"
-   (display-time)
-   (let ((org-note-file
-          "c:/Users/jfurtney/Dropbox/org/notes.org"))
-     (setq magit-git-executable "C:\\Program Files (x86)\\Git\\bin\\git")
-     (setq initial-frame-alist '((width . 80) (height . 44)))))
-
- ("SHOTOVER"                            ; vaio
-   (setq initial-frame-alist '((width . 80) (height . 37)))
-   (set-face-attribute 'default nil :height 140)
-   ;(setq inferior-lisp-program "C:/src/ecl/msvc/ecl2.exe")
-   (display-time-mode 1))
-
-  ("UNSER"        ; old work computer
-   (setq initial-frame-alist '((width . 80) (height . 41)))
-   (set-face-attribute 'default nil :height 140))
   (_ (setq initial-frame-alist '((width . 80) (height . 34)))))
 
  ;; note on windows $HOME is different in bash and emacs!
@@ -1062,8 +1042,8 @@ incriment it and write on a new line below. Leave the origional inplace"
 (defun jkf/add-word-at-point-to-ispell-buffer-session-localwords () (interactive)
        (add-to-list 'ispell-buffer-session-localwords
                     (substring-no-properties (word-at-point))))
-(flyspell-mode 1)
-(define-key flyspell-mode-map (kbd "C-.") nil)
+(with-eval-after-load 'flyspell
+  (define-key flyspell-mode-map (kbd "C-.") nil))
 
 
 
@@ -1308,19 +1288,19 @@ incriment it and write on a new line below. Leave the origional inplace"
                 ""))
       (list hours minutes seconds)))
 
-; i does this actually... but this is an example of adding an embark action
-;; (defun jkf/embark-insert-full-path (file)
-;;   "Insert full path to FILE."
-;;   (interactive "FFile: ")
-;;   (insert (file-truename (substitute-in-file-name file))))
+(defun jkf/embark-insert-full-path (file)
+  "Insert full path to FILE."
+  (interactive "FFile: ")
+  (insert (file-truename (substitute-in-file-name file))))
 
-;; (defun jkf/embark-save-full-path (file)
-;;   "Save the fill path to FILE in the kill ring."
-;;   (interactive "FFile: ")
-;;   (kill-new (file-truename (substitute-in-file-name file))))
+(defun jkf/embark-save-full-path (file)
+  "Save the fill path to FILE in the kill ring."
+  (interactive "FFile: ")
+  (kill-new (file-truename (substitute-in-file-name file))))
 
-;; (define-key embark-file-map (kbd "I") 'jkf/embark-insert-full-path)
-;; (define-key embark-file-map (kbd "W") 'jkf/embark-save-full-path)
+(with-eval-after-load 'embark
+  (define-key embark-file-map (kbd "I") 'jkf/embark-insert-full-path)
+  (define-key embark-file-map (kbd "W") 'jkf/embark-save-full-path))
 
 (setq warning-suppress-log-types
    '(((unlock-file))
@@ -1385,3 +1365,17 @@ incriment it and write on a new line below. Leave the origional inplace"
 ;; scratch buffer
 
 (global-set-key (kbd "C-c t") 'toggle-true-false)
+(add-hook 'markdown-mode-hook #'gfm-mode)
+
+
+(defun jkf/ad-timestamp-message (format-string &rest args)
+  "Prepend a timestamp to each message logged in *Messages*."
+  (unless (string-equal format-string "%s%s")   ; skip echo-area-only spam
+    (let ((deactivate-mark nil)
+          (inhibit-read-only t))
+      (with-current-buffer "*Messages*"
+        (goto-char (point-max))
+        (unless (bolp) (newline))
+        (insert (format-time-string "[%F %T.%3N] "))))))
+
+(advice-add 'message :before #'jkf/ad-timestamp-message)
