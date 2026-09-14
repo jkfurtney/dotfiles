@@ -101,7 +101,7 @@
 
 ;;;; packages
 
-(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser guide-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens inheritenv eat yaml-mode jinx)
+(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser which-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens inheritenv eat yaml-mode jinx)
   "A list of packages to ensure are installed at launch.")
 
 (setq package-selected-packages my-packages)
@@ -981,12 +981,11 @@ incriment it and write on a new line below. Leave the origional inplace"
   (find-file jkf/journal-file)
   (goto-char (point-max)))
 
-(require 'guide-key)
-(diminish 'guide-key-mode)
-(setq guide-key/guide-key-sequence '("C-c" "C-c e" "C-c w" "C-c o"))
-(setq guide-key/popup-window-position 'bottom)
-(setq guide-key/idle-delay 0.25)
-(guide-key-mode 1)
+(require 'which-key)
+(diminish 'which-key-mode)
+(setq which-key-side-window-location 'bottom)
+(setq which-key-idle-delay 0.25)
+(which-key-mode 1)
 
 ;; http://stackoverflow.com/questions/5194294/how-to-remove-all-newlines-from-selected-region-in-emacs
 (defun remove-newlines-in-region ()
