@@ -666,7 +666,7 @@ Useful when editing a datafile in emacs and loading it a lisp."
           (lambda()
             (local-unset-key (kbd "M-p"))
             (local-unset-key (kbd "M-n"))))
-  (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-mode)))
+  (add-to-list 'auto-mode-alist '("\\.md\\'" . gfm-mode)))
 
 
 
@@ -1002,6 +1002,8 @@ incriment it and write on a new line below. Leave the origional inplace"
        (--filter (and (boundp it) (symbol-value it)) minor-mode-list))
 
 (add-hook 'org-mode-hook 'jinx-mode)
+(add-hook 'markdown-mode-hook 'jinx-mode)
+
 (setq org-startup-truncated nil)  ; linewrap for org-mode
 (setq org-log-done 'time)
 
@@ -1138,7 +1140,8 @@ incriment it and write on a new line below. Leave the origional inplace"
 (add-hook 'org-mode-hook 'my/org-mode-hook)
 
 ;; jinx: enchant-backed spell checker (see
-;; text-mode-hook/rst-mode-hook/org-mode-hook/python-mode-hook above).
+;; text-mode-hook/rst-mode-hook/org-mode-hook/markdown-mode-hook/
+;; python-mode-hook above; markdown-mode-hook also covers gfm-mode).
 ;; It binds directly to libenchant's C API, with no ispell/hunspell
 ;; subprocess involved.
 (use-package jinx
@@ -1273,7 +1276,12 @@ incriment it and write on a new line below. Leave the origional inplace"
 ;; scratch buffer
 
 (global-set-key (kbd "C-c t") 'toggle-true-false)
-(add-hook 'markdown-mode-hook #'gfm-mode)
+;; NOTE: do *not* do (add-hook 'markdown-mode-hook #'gfm-mode) -- gfm-mode is
+;; derived from markdown-mode, so it re-runs markdown-mode-hook and recurses
+;; until excessive-lisp-nesting, which aborts the rest of the hook (that is
+;; what used to stop jinx-mode from turning on in .md buffers).  .md files
+;; are mapped straight to gfm-mode in auto-mode-alist instead (see the
+;; markdown-mode use-package block above).
 
 
 (defun jkf/ad-timestamp-message (format-string &rest args)
