@@ -9,6 +9,8 @@
 
 global enabled := true
 SetTimer, MoveMouse, 30000
+; Pause on suspend, resume on wake (must be in the auto-execute section)
+OnMessage(0x218, "OnPowerBroadcast")   ; WM_POWERBROADCAST
 UpdateTip()
 
 ; --- Manual toggle: Win+F12 (change the hotkey if it conflicts) ---
@@ -26,9 +28,6 @@ MoveMouse:
     MouseMove, -1,-1,, R
   }
 Return
-
-; --- Programmatic: pause on suspend, resume on wake ---
-OnMessage(0x218, "OnPowerBroadcast")   ; WM_POWERBROADCAST
 
 OnPowerBroadcast(wParam, lParam) {
   global enabled
