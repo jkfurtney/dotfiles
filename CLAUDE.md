@@ -93,7 +93,14 @@ correctly for `en_US`.
   sight). Since jinx only recompiles when `jinx-mod.dll` is missing,
   building it once by hand is enough to unblock `jinx-mode` for good.
 
-The local hunspell dictionary (`c:/src/dotfiles/dict-en-20260101`, tracked
-alongside `dict-en-20260101.zip`) is what jinx uses for `en_US`, via
-enchant's own hunspell provider picking up those dictionary files through
-MSYS2's `mingw-w64-x86_64-hunspell-en` package.
+The `en_US` dictionary jinx uses comes from MSYS2's
+`mingw-w64-x86_64-hunspell-en` package (installed into
+`C:\msys64\mingw64\share\hunspell`), which enchant's hunspell provider
+finds on its own. Nothing in `.emacs` points at a local dictionary.
+
+A copy of the LibreOffice English dictionaries (`dict-en-20260101/` and
+`dict-en-20260101.zip`) may be sitting in the checkout. It's gitignored and
+not needed. If you ever want it, e.g. as a fallback when MSYS2's
+`hunspell-en` isn't available, get it from
+https://extensions.libreoffice.org/en/extensions/show/english-dictionaries
+or https://github.com/LibreOffice/dictionaries (`en/` directory).

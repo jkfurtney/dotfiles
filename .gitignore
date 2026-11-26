@@ -1,3 +1,9 @@
 *.elc
 *.pyc
 staff.el
+# Local copy of LibreOffice English dictionaries (not used; see CLAUDE.md)
+dict-en-*/
+dict-en-*.zip
+
+# Emacs auto-save files
+#*#
