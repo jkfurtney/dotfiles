@@ -6,4 +6,4 @@ dict-en-*/
 dict-en-*.zip
 
 # Emacs auto-save files
-#*#
+\#*#
