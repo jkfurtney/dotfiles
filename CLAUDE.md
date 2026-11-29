@@ -104,3 +104,25 @@ not needed. If you ever want it, e.g. as a fallback when MSYS2's
 `hunspell-en` isn't available, get it from
 https://extensions.libreoffice.org/en/extensions/show/english-dictionaries
 or https://github.com/LibreOffice/dictionaries (`en/` directory).
+
+## Monitor input switching (DDC/CI)
+
+The desk monitor is a **Dell S3225QS** shared between the Windows PC
+(**HDMI1**, VCP input value `0x11`) and a Mac Studio (**HDMI2**, `0x12`).
+Inputs are switched over DDC/CI, VCP code `0x60`. The Dell reports the
+current input as `0x1111` (the code repeated in both bytes), so compare only
+the low byte.
+
+- **Windows side (done):** `monitor_input.ahk` (AutoHotkey v1, calls
+  `dxva2.dll` directly, no extra tools needed). Ctrl+Alt+M toggles,
+  Ctrl+Alt+1 = HDMI1, Ctrl+Alt+2 = HDMI2. Reading the input was tested;
+  `0x12` for HDMI2 was assumed from Dell convention and not yet confirmed.
+- **Mac side (TODO, for a session on the Mac Studio):** add a matching
+  hotkey so the Mac can switch the monitor back to the PC. Once the monitor
+  shows the Mac, the PC usually can't reach it over DDC, so this is the
+  reliable way back. Plan: `brew install m1ddc`, then `m1ddc set input 17`
+  (17 = `0x11` = HDMI1, the PC) and `m1ddc get input` to check, bound to a
+  hotkey (Hammerspoon, or a Shortcuts "Run Shell Script" action with a
+  keyboard shortcut). BetterDisplay is a GUI alternative. Matching the
+  Windows bindings (Ctrl+Alt+1 / Ctrl+Alt+2, toggle on Ctrl+Alt+M) would be
+  nice. When it's done, confirm the real HDMI2 value and update this section.
