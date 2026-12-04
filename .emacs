@@ -2,7 +2,10 @@
 (defmacro disable (&rest body))
 
 (setq package-archives '(("melpa" . "http://melpa.org/packages/")
-                         ("gnu" . "https://elpa.gnu.org/packages/")))
+                         ("gnu" . "https://elpa.gnu.org/packages/")
+                         ("nongnu" . "https://elpa.nongnu.org/nongnu/")))
+
+
 (disable (require 'package)
          (package-initialize)
          (unless (package-installed-p 'use-package) (package-install 'use-package)))
@@ -63,8 +66,6 @@
                '("\\`\\*Embark Collect \\(Live\\|Completions\\)\\*"
                  nil
                  (window-parameters (mode-line-format . none)))))
-
-
 (defvar dotfile-dir nil "location of .emacs and other stuff")
 (defvar jkf/src-dir nil "location of src folder")
 (defvar jkf/dropbox-dir nil "location of dropbox")
@@ -75,10 +76,16 @@
 
 ;; Linux vs Windows set up.
 (if (not jkf/windows-p)
-    (progn
-      (setq dotfile-dir (expand-file-name "~/src/dotfiles/")))
+    (setq dotfile-dir (expand-file-name "~/src/dotfiles/"))
   (progn
+    (setq jkf/onedrive-dir "c:/Users/jason.furtney/OneDrive/")
     (setq dotfile-dir "c:/src/dotfiles/")))
+
+;; MSYS2 mingw64 gcc/pkgconf/enchant must be on PATH before
+;; `package-install-selected-packages' below builds jinx's native module.
+(when jkf/windows-p
+  (add-to-list 'exec-path "C:/msys64/mingw64/bin/")
+  (setenv "PATH" (concat (getenv "PATH") ";C:/msys64/mingw64/bin/")))
 
 (add-to-list 'load-path dotfile-dir)
 
@@ -94,7 +101,7 @@
 
 ;;;; packages
 
-(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser guide-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens)
+(defvar my-packages '(auto-complete macrostep markdown-mode magit smartparens popup dash request s yasnippet rainbow-delimiters diminish  multiple-cursors cyberpunk-theme fold-dwim cython-mode w32-browser which-key itasca nyan-mode js2-mode jinja2-mode web-mode define-word elisp-slime-nav smartparens inheritenv eat yaml-mode jinx)
   "A list of packages to ensure are installed at launch.")
 
 (setq package-selected-packages my-packages)
@@ -112,8 +119,8 @@
 
 ; for new installs
 (defun jkf/get-package-dir (pname)
+  "Return the directory in which the package PNAME is installed."
   (interactive)
-  "return the directory in which the package pname is installed."
   (if (package-installed-p pname)
       (file-name-as-directory
        (package-desc-dir (cadr (assq pname package-alist))))
@@ -129,9 +136,6 @@
         (search-forward-regexp from nil 'noerror)
       (replace-match to))))
 
-(require 'smartparens-config)
-(smartparens-global-mode t)
-(diminish 'smartparens-mode)
 (diminish 'hs-minor-mode)
 (add-hook 'emacs-lisp-mode-hook (lambda() (setq mode-name "el")))
 
@@ -179,8 +183,9 @@
 
 ;; org-mode C-c bindings
 (defun jkf/open-notes () (interactive)
-       (find-file (concat jkf/dropbox-dir "/org/notes.org"))
-                  ;(find-file jkf/notes-file)
+       (if jkf/windows-p
+           (find-file (concat jkf/onedrive-dir "/notes.org"))
+         (find-file (concat jkf/dropbox-dir "/org/notes.org")))
        (org-overview))
 (global-set-key (kbd "C-c o o") 'org-capture)
 (global-set-key (kbd "C-c o n") 'jkf/open-notes)
@@ -192,8 +197,9 @@
 (global-set-key (kbd "C-c M-c") 'jkf/copy-buffer-file-name-as-kill)
 
 ; emacs lisp specific
-(defun jkf/to-init () (interactive)
-       "open .emacs file and jump to the end of the file."
+(defun jkf/to-init ()
+       "Open .emacs file and jump to the end of the file."
+       (interactive)
        (find-file (concat jkf/src-dir "dotfiles/.emacs"))
        (goto-char (point-max)))
 
@@ -211,8 +217,13 @@
 (global-set-key (kbd "H-i") 'consult-line)
 (define-key isearch-mode-map (kbd "H-i") 'isearch-repeat-forward)
 
-(global-set-key (kbd "M-s") 'ispell-word)
-(global-set-key (kbd "M-s") 'flyspell-correct-word-before-point)
+(defun jkf/spell-correct-nearest ()
+  "Correct the nearest misspelled word via jinx."
+  (interactive)
+  (if (bound-and-true-p jinx-mode)
+      (jinx-correct)
+    (user-error "jinx-mode is not active in this buffer")))
+(global-set-key (kbd "M-s") 'jkf/spell-correct-nearest)
 (global-set-key (kbd "C-s") 'save-buffer)
 (global-set-key (kbd "M-u") 'undo)
 (global-set-key (kbd "M-0") 'delete-window)
@@ -268,7 +279,7 @@
     (fill-paragraph nil)))
 
 
-(fset 'yes-or-no-p 'y-or-n-p)
+(setopt use-short-answers t)
 (setq-default transient-mark-mode t)
 (setq-default global-font-lock-mode t)
 (setq sentence-end-double-space nil)
@@ -278,7 +289,6 @@
 (setq font-lock-maximum-decoration t)
 (show-paren-mode 1)
 (setq show-paren-delay 0)
-(setq calendar-week-start-day 1)
 
 (column-number-mode 1)
 (setq make-backup-files nil)
@@ -289,8 +299,8 @@
 
 
 (require 'rst)
-(add-hook 'rst-mode-hook 'flyspell-mode)
-(add-hook 'text-mode-hook 'flyspell-mode)
+(add-hook 'rst-mode-hook 'jinx-mode)
+(add-hook 'text-mode-hook 'jinx-mode)
 
 
 ;;;; C/C++ Setup
@@ -330,20 +340,16 @@
 ;;;; Python Setup
 (add-to-list 'auto-mode-alist '("\\.pyx\\'" . cython-mode))
 (add-hook 'python-mode-hook 'hs-minor-mode)
-(add-hook 'python-mode-hook 'flyspell-prog-mode)
+(add-hook 'python-mode-hook 'jinx-mode)
 (add-hook 'python-mode-hook (function (lambda ()
                                         (setq python-indent-offset 4))))
 
 ;;;; Lisp Setup
 (require 'rainbow-delimiters)
 (add-hook 'prog-mode-hook #'rainbow-delimiters-mode)
-(add-hook 'lisp-mode-hook 'rainbow-delimiters-mode)
-(add-hook 'python-mode-hook 'rainbow-delimiters-mode)
-(add-hook 'scheme-mode-hook 'rainbow-delimiters-mode)
 (add-hook 'lisp-mode-hook 'hs-minor-mode)
 
 (add-hook 'emacs-lisp-mode-hook 'elisp-slime-nav-mode)
-(add-hook 'emacs-lisp-mode-hook 'rainbow-delimiters-mode)
 (add-hook 'emacs-lisp-mode-hook 'eldoc-mode)
 (add-hook 'emacs-lisp-mode-hook 'hs-minor-mode)
 (setq edebug-trace nil)
@@ -359,6 +365,7 @@
 
 (use-package org
   :config
+  (setq org-hide-emphasis-markers t)
   (setq org-imenu-depth 3)
   (setq org-cycle-separator-lines 0)
   (define-key org-mode-map (kbd "C-c <up>") 'org-move-subtree-up)
@@ -394,7 +401,7 @@
   (let* ((itasca-pkg-dir (jkf/get-package-dir 'itasca))
          (itasca-snippets (concat itasca-pkg-dir "snippets"))
          (itasca-ac (concat itasca-pkg-dir "ac-dict")))
-    (add-to-list 'yas/snippet-dirs itasca-snippets)
+    (add-to-list 'yas-snippet-dirs itasca-snippets)
     (add-to-list 'ac-dictionary-directories itasca-ac))
 
   (add-to-list 'ac-modes 'itasca-general-mode)
@@ -411,11 +418,10 @@
     (progn
       (setq jkf/src-dir "~/src/")
       (setq jkf/dropbox-dir "~/Dropbox")
-      (setq x-select-enable-clipboard t)
+      (setq select-enable-clipboard t)
       (setq common-lisp-hyperspec-root "/usr/share/doc/hyperspec/")
-      (setq jkf/dropbox-dir "~/Dropbox")
       (global-unset-key (kbd "<menu>"))
-      (add-to-list 'yas/snippet-dirs "~/src/dotfiles/snippets")
+      (add-to-list 'yas-snippet-dirs "~/src/dotfiles/snippets")
       (setq eshell-rc-script "~/src/dotfiles/eshellrc")))
 
 ;;;; OS X specific setup
@@ -426,22 +432,17 @@
       (set-face-attribute 'default nil :family "Monaco"
                           :height 145 :weight 'normal)
       (setq eshell-rc-script "~/src/dotfiles/eshellrc_osx")
-      (setq x-select-enable-clipboard t)
+      (setq select-enable-clipboard t)
       (add-to-list 'exec-path "/opt/local/bin/")))
 
 
 (require 'json)
 (defun jkf/windows-get-dropbox-folder ()
-  (if (file-exists-p
-       (concat (getenv "LOCALAPPDATA") "/Dropbox/info.json"))
-      (let* ((dropbox-file
-         (if (file-exists-p
-              (concat (getenv "LOCALAPPDATA") "/Dropbox/info.json"))
-             (concat (getenv "LOCALAPPDATA") "/Dropbox/info.json")
-           (concat (getenv "APPDATA") "/Dropbox/info.json")))
-        (data (json-read-file dropbox-file)))
-        (cdr (assoc 'path (cdr (assoc 'personal data)))))
-    "" ))
+  (let ((dropbox-file (concat (getenv "LOCALAPPDATA") "/Dropbox/info.json")))
+    (if (file-exists-p dropbox-file)
+        (let ((data (json-read-file dropbox-file)))
+          (cdr (assoc 'path (cdr (assoc 'personal data)))))
+      "")))
 
 ;;;; windows specific setup
 (if  (or (eq system-type 'ms-dos) (eq system-type 'windows-nt))
@@ -450,22 +451,20 @@
       (setq jkf/src-dir "c:/src/")
       (setq jkf/dropbox-dir (jkf/windows-get-dropbox-folder))
                                         ; to get grep working?
-      (defadvice shell-quote-argument
-        (after windows-nt-special-quote (argument) activate)
-        "Add special quotes to ARGUMENT in case the system type is 'windows-nt."
-        (when
-            (and (eq system-type 'windows-nt) (w32-shell-dos-semantics))
-          (if (string-match "[\\.~]" ad-return-value)
-              (setq ad-return-value
-                    (replace-regexp-in-string
-                     "\\([\\.~]\\)"
-                     "\\\\\\1"
-                     ad-return-value)))))
+      (advice-add 'shell-quote-argument :filter-return
+        (lambda (result)
+          "Add special quotes to RESULT when running on windows-nt."
+          (when (and (eq system-type 'windows-nt) (w32-shell-dos-semantics))
+            (when (string-match "[\\.~]" result)
+              (setq result (replace-regexp-in-string
+                            "\\([\\.~]\\)"
+                            "\\\\\\1"
+                            result))))
+          result))
 
       (add-to-list 'exec-path "C:/Program Files (x86)/GnuWin32/bin/")
       (add-to-list 'exec-path "c:/Program Files/Git/bin/")
       (add-to-list 'exec-path "c:/Program Files (x86)/Git/bin/")
-      (add-to-list 'exec-path "C:/Program Files (x86)/ImageMagick-6.8.5-Q16/")
       (add-to-list 'exec-path "C:/Program Files (x86)/ImageMagick-6.8.5-Q16/")
       (add-to-list 'exec-path "C:/Program Files (x86)/MiKTeX 2.9/miktex/bin/")
 
@@ -476,7 +475,7 @@
       (jkf/add-to-path "C:/Program Files (x86)/GnuWin32/bin/")
       (jkf/add-to-path "C:/Program Files (x86)/MiKTeX 2.9/miktex/bin/")
 
-      (add-to-list 'yas/snippet-dirs "c:/src/dotfiles/snippets")
+      (add-to-list 'yas-snippet-dirs "c:/src/dotfiles/snippets")
       (add-to-list 'ac-dictionary-directories "c:/src/dotfiles/ac-dict")
       (setq eshell-rc-script "c:/src/dotfiles/eshellrc")
 
@@ -487,7 +486,7 @@
        "-outline-Consolas-normal-r-normal-normal-14-97-96-96-c-*-iso8859-1" t nil)
       (set-face-attribute 'default nil :height 140)))
 
-(add-to-list 'yas/snippet-dirs (concat jkf/src-dir "dotfiles/snippets"))
+(add-to-list 'yas-snippet-dirs (concat jkf/src-dir "dotfiles/snippets"))
 (set-register ?e `(file . ,(concat jkf/src-dir "dotfiles/.emacs")))
 
 (setq jkf/org-note-file (concat jkf/dropbox-dir "/org/notes.txt"))
@@ -510,26 +509,6 @@
 (setq display-time-default-load-average nil)
 ;;;; computer specific setup
 (pcase system-name
-
-  ("Luigi"
-   (setq ispell-program-name "hunspell"))
-
- ("ABITA"
-   (display-time)
-   (let ((org-note-file
-          "c:/Users/jfurtney/Dropbox/org/notes.org"))
-     (setq magit-git-executable "C:\\Program Files (x86)\\Git\\bin\\git")
-     (setq initial-frame-alist '((width . 80) (height . 44)))))
-
- ("SHOTOVER"                            ; vaio
-   (setq initial-frame-alist '((width . 80) (height . 37)))
-   (set-face-attribute 'default nil :height 140)
-   ;(setq inferior-lisp-program "C:/src/ecl/msvc/ecl2.exe")
-   (display-time-mode 1))
-
-  ("UNSER"        ; old work computer
-   (setq initial-frame-alist '((width . 80) (height . 41)))
-   (set-face-attribute 'default nil :height 140))
   (_ (setq initial-frame-alist '((width . 80) (height . 34)))))
 
  ;; note on windows $HOME is different in bash and emacs!
@@ -555,9 +534,9 @@ the resulting postscript file"
     ))
 
 
-(defun jkf/a2ps-file () (interactive)
-  "in dired call this function on a selected file to process the
-file with a2ps"
+(defun jkf/a2ps-file ()
+  "In dired call this function on a selected file to process the file with a2ps."
+  (interactive)
   (let ((template  "a2ps.exe --columns=2 -o %s.ps -M letter --portrait %s")
         (fn (dired-get-filename)))
     (shell-command (format template fn fn ))))
@@ -639,7 +618,6 @@ file with a2ps"
 (diminish 'auto-complete-mode)
 (diminish 'auto-fill-function)
 (diminish 'abbrev-mode)
-(diminish 'flyspell-mode)
 
 (define-key ac-completing-map (kbd "C-n") 'ac-next)
 (define-key ac-completing-map (kbd "C-p") 'ac-previous)
@@ -688,7 +666,7 @@ Useful when editing a datafile in emacs and loading it a lisp."
           (lambda()
             (local-unset-key (kbd "M-p"))
             (local-unset-key (kbd "M-n"))))
-  (add-to-list 'auto-mode-alist '("\\.md\\'" . markdown-mode)))
+  (add-to-list 'auto-mode-alist '("\\.md\\'" . gfm-mode)))
 
 
 
@@ -707,8 +685,8 @@ Useful when editing a datafile in emacs and loading it a lisp."
                 (while (string-match "\\`\n+\\|^\\s-+\\|\\s-+$\\|\n+\\'" str)
                   (setq str (replace-match "" t t str)))
                 str))
-    (let ((lhs (buffer-substring (point-at-bol) (point)))
-          (rhs (buffer-substring (1+ (point)) (point-at-eol))))
+    (let ((lhs (buffer-substring (line-beginning-position) (point)))
+          (rhs (buffer-substring (1+ (point)) (line-end-position))))
       (end-of-line)
       (newline-and-indent)
       (insert (format "%s = %s" (chomp rhs) (chomp lhs))))))
@@ -716,12 +694,12 @@ Useful when editing a datafile in emacs and loading it a lisp."
 (defun jkf/calc-eval-and-insert (&optional start end)
   (interactive "r")
   (let ((result (calc-eval (buffer-substring-no-properties start end))))
-    (goto-char (point-at-eol))
+    (goto-char (line-end-position))
     (insert " = " result)))
 
 (defun jkf/calc-eval-line-and-insert ()
   (interactive)
-  (jkf/calc-eval-and-insert (point-at-bol) (point-at-eol)))
+  (jkf/calc-eval-and-insert (line-beginning-position) (line-end-position)))
 
 (global-set-key (kbd "C-}") 'sp-forward-slurp-sexp)
 (global-set-key (kbd "C-{") 'sp-backward-slurp-sexp)
@@ -765,10 +743,9 @@ Useful when editing a datafile in emacs and loading it a lisp."
   (if (looking-at " ") (delete-char 1)))
 (global-set-key (kbd "M-(") 'jkf/wrap-sexp)
 
-(defadvice sp-forward-slurp-sexp (after jkf/slurp-remove-whitespace)
-  "Removes the whitespace inserted after a sp-forward-slurp-sexp"
-  (if (looking-at " ") (delete-char 1)))
-(ad-activate 'sp-forward-slurp-sexp)
+(advice-add 'sp-forward-slurp-sexp :after
+  (lambda (&rest _)
+    (when (looking-at " ") (delete-char 1))))
 
 (defun jkf/insert-basename ()
   "insert the string of the buffername without extension"
@@ -783,8 +760,8 @@ incriment it and write on a new line below. Leave the origional inplace"
   (interactive)
   (save-match-data
     (let* ((current-line  (buffer-substring
-                           (point-at-bol)
-                           (point-at-eol)))
+                           (line-beginning-position)
+                           (line-end-position)))
            (tmp (string-match "\\([0-9]+\\)"current-line))
            (old-number (match-string 1 current-line))
            (new-number (number-to-string (1+ (string-to-number old-number))))
@@ -883,8 +860,8 @@ incriment it and write on a new line below. Leave the origional inplace"
 ; http://en.wikipedia.org/wiki/Leitner_system
 (defvar jkf/atest-data nil "store results of training")
 (defun jkf/atest ()
+  "Mental arithmetic trainer."
   (interactive)
-  "mental arithmetic trainer"
   (setq jkf/atest-data nil)
   (unwind-protect
       (progn
@@ -958,9 +935,8 @@ incriment it and write on a new line below. Leave the origional inplace"
   (tts-start)
   (process-send-string tts (concat text "\n")))
 (defun speech-read-from-minibuffer (text)
-  "speak the given string and read from the minibuffer"
+  "Speak TEXT and read a response from the minibuffer."
   (interactive)
-  "say the message and read from the minibuffer"
   (tts-say text)
   (read-from-minibuffer "<speech>"))
 
@@ -972,14 +948,14 @@ incriment it and write on a new line below. Leave the origional inplace"
                   (while (string-match "\\`\n+\\|^\\s-+\\|\\s-+$\\|\n+\\'" str)
                     (setq str (replace-match "" t t str)))
                   str))
-      (let* ((line (buffer-substring (point-at-bol) (point-at-eol)))
+      (let* ((line (buffer-substring (line-beginning-position) (line-end-position)))
                 ;;; find number of leading whitespace chars
              (nindent (cl-loop for c in (string-to-list line)
                            sum (if (char-equal c ?\ ) 1 0) into count do
                            (when (not (char-equal c ?\ )) (cl-return count))))
              (lhs-rhs (split-string line "=" t))
-             (lhs (split-string (first lhs-rhs) "," t))
-             (rhs (split-string (second lhs-rhs) "," t)))
+             (lhs (split-string (cl-first lhs-rhs) "," t))
+             (rhs (split-string (cl-second lhs-rhs) "," t)))
         (move-beginning-of-line nil)
         (kill-line)
         (cl-loop for l in lhs for r in rhs do
@@ -1005,46 +981,11 @@ incriment it and write on a new line below. Leave the origional inplace"
   (find-file jkf/journal-file)
   (goto-char (point-max)))
 
-(require 'guide-key)
-(diminish 'guide-key-mode)
-(setq guide-key/guide-key-sequence '("C-c" "C-c e" "C-c w" "C-c o"))
-(setq guide-key/popup-window-position 'bottom)
-(setq guide-key/idle-delay 0.25)
-(guide-key-mode 1)
-
-;;;;; setup flyspell
-(defun flyspell-emacs-popup-textual (event poss word)
-  "A textual flyspell popup menu."
-  (require 'popup)
-  (let* ((corrects (if flyspell-sort-corrections
-                       (sort (car (cdr (cdr poss))) 'string<)
-                     (car (cdr (cdr poss)))))
-         (cor-menu (if (consp corrects)
-                       (mapcar (lambda (correct)
-                                 (list correct correct))
-                               corrects)
-                     '()))
-         (affix (car (cdr (cdr (cdr poss)))))
-         show-affix-info
-         (base-menu  (let ((save (if (and (consp affix) show-affix-info)
-                                     (list
-                                      (list (concat "Save affix: " (car affix))
-                                            'save)
-                                      '("Accept (session)" session)
-                                      '("Accept (buffer)" buffer))
-                                   '(("Save word" save)
-                                     ("Accept (session)" session)
-                                     ("Accept (buffer)" buffer)))))
-                       (if (consp cor-menu)
-                           (append cor-menu (cons "" save))
-                         save)))
-         (menu (mapcar
-                (lambda (arg) (if (consp arg) (car arg) arg))
-                base-menu)))
-    (cadr (assoc (popup-menu* menu :scroll-bar t) base-menu))))
-(eval-after-load "flyspell"
-      '(progn
-         (fset 'flyspell-emacs-popup 'flyspell-emacs-popup-textual)))
+(require 'which-key)
+(diminish 'which-key-mode)
+(setq which-key-side-window-location 'bottom)
+(setq which-key-idle-delay 0.25)
+(which-key-mode 1)
 
 ;; http://stackoverflow.com/questions/5194294/how-to-remove-all-newlines-from-selected-region-in-emacs
 (defun remove-newlines-in-region ()
@@ -1055,20 +996,14 @@ incriment it and write on a new line below. Leave the origional inplace"
     (goto-char (point-min))
     (while (search-forward "\n" nil t) (replace-match "" nil t))))
 
-(defun jkf/add-word-at-point-to-ispell-buffer-session-localwords () (interactive)
-       (add-to-list 'ispell-buffer-session-localwords
-                    (substring-no-properties (word-at-point))))
-(flyspell-mode 1)
-(define-key flyspell-mode-map (kbd "C-.") nil)
-
-
-
 (put 'narrow-to-region 'disabled nil)
 
 (defun jkf/active-minor-modes () (interactive)
        (--filter (and (boundp it) (symbol-value it)) minor-mode-list))
 
-(add-hook 'org-mode-hook 'flyspell-mode)
+(add-hook 'org-mode-hook 'jinx-mode)
+(add-hook 'markdown-mode-hook 'jinx-mode)
+
 (setq org-startup-truncated nil)  ; linewrap for org-mode
 (setq org-log-done 'time)
 
@@ -1101,7 +1036,6 @@ incriment it and write on a new line below. Leave the origional inplace"
   (when (file-exists-p fname)
     (load fname)
     (global-set-key (kbd "C-c o t") 'jkf/itasca-phone-book)))
-(setq ispell-personal-dictionary "c:/src/dotfiles/jkf_ispell.txt")
 
 
 (defun wc (&optional start end)
@@ -1115,7 +1049,7 @@ incriment it and write on a new line below. Leave the origional inplace"
        (while (< (point) end) (if (forward-word 1) (setq n (1+ n)))))
      (message "%3d %3d %3d" (count-lines start end) n (- end start))))
 
-(defun jkf/mean (data) (/ (reduce '+ data) (float (length data))))
+(defun jkf/mean (data) (/ (cl-reduce '+ data) (float (length data))))
 
 (defun jkf/percent-change (a b) (* 100 (/ (abs (- a b)) (max (abs a) (abs b))  )))
 
@@ -1162,7 +1096,7 @@ incriment it and write on a new line below. Leave the origional inplace"
     (goto-char (point-min))
     (jkf/replace-regexp "moon\\.css" "white.css")))
 
-(add-hook 'jkf/fix-reveal-output 'org-export-html-final-hook)
+(add-hook 'org-export-html-final-hook 'jkf/fix-reveal-output)
 
 
 (defun jkf/insert-random-string ()
@@ -1205,20 +1139,16 @@ incriment it and write on a new line below. Leave the origional inplace"
 
 (add-hook 'org-mode-hook 'my/org-mode-hook)
 
-(require 'ispell)
-(setq ispell-local-dictionary "en_US")
-
-
-(if jkf/windows-p
-    (progn
-      (setq ispell-program-name (locate-file "hunspell" exec-path exec-suffixes 'file-executable-p))
-      (setenv "LANG" "en_US.UTF-8")
-      (setq ispell-hunspell-dict-paths-alist '(("en_US" "c:/src/dotfiles/dict-en-20260101/en_US.aff")))
-      (setenv "DICPATH" "C:/src/dotfiles/dict-en-20260101")
-      (ispell-change-dictionary "english")))
-
-
-;(setq ispell-local-dictionary-alist      '(("en_US" "[[:alpha:]]" "[^[:alpha:]]" "[\']" t ("-d" "en_US") nil iso-8859-1)))
+;; jinx: enchant-backed spell checker (see
+;; text-mode-hook/rst-mode-hook/org-mode-hook/markdown-mode-hook/
+;; python-mode-hook above; markdown-mode-hook also covers gfm-mode).
+;; It binds directly to libenchant's C API, with no ispell/hunspell
+;; subprocess involved.
+(use-package jinx
+  :ensure t
+  :diminish jinx-mode
+  :config
+  (setq jinx-languages "en_US"))
 
 
 
@@ -1269,19 +1199,19 @@ incriment it and write on a new line below. Leave the origional inplace"
                 ""))
       (list hours minutes seconds)))
 
-; i does this actually... but this is an example of adding an embark action
-;; (defun jkf/embark-insert-full-path (file)
-;;   "Insert full path to FILE."
-;;   (interactive "FFile: ")
-;;   (insert (file-truename (substitute-in-file-name file))))
+(defun jkf/embark-insert-full-path (file)
+  "Insert full path to FILE."
+  (interactive "FFile: ")
+  (insert (file-truename (substitute-in-file-name file))))
 
-;; (defun jkf/embark-save-full-path (file)
-;;   "Save the fill path to FILE in the kill ring."
-;;   (interactive "FFile: ")
-;;   (kill-new (file-truename (substitute-in-file-name file))))
+(defun jkf/embark-save-full-path (file)
+  "Save the fill path to FILE in the kill ring."
+  (interactive "FFile: ")
+  (kill-new (file-truename (substitute-in-file-name file))))
 
-;; (define-key embark-file-map (kbd "I") 'jkf/embark-insert-full-path)
-;; (define-key embark-file-map (kbd "W") 'jkf/embark-save-full-path)
+(with-eval-after-load 'embark
+  (define-key embark-file-map (kbd "I") 'jkf/embark-insert-full-path)
+  (define-key embark-file-map (kbd "W") 'jkf/embark-save-full-path))
 
 (setq warning-suppress-log-types
    '(((unlock-file))
@@ -1292,3 +1222,76 @@ incriment it and write on a new line below. Leave the origional inplace"
 (setq native-comp-async-report-warnings-errors 'silent)
 
 (setq warning-minimum-level :emergency)
+; (set-face-attribute 'default nil :height 180)
+(defun jkf/align-commas (beg end)
+  "Align text by commas in the selected region."
+  (interactive "r")
+  (align-regexp beg end ",\\(\\s-*\\)" 1 1 t))
+
+
+(use-package eat :ensure t)
+(use-package inheritenv :ensure t)
+
+(if (not jkf/windows-p)
+    (use-package claude-code
+      :demand t
+      :ensure t
+      :config
+      (setq claude-code-terminal-backend 'vterm)
+      (claude-code-mode)))
+
+(require 'npy-view)
+
+(use-package yaml-mode
+  :ensure t
+  :mode ("\\.yaml\\'" "\\.yml\\'"))
+
+(defun toggle-true-false ()
+  "Toggle the word at point or immediately before point between \"true\" and \"false\"."
+  (interactive)
+  (save-excursion
+    (let (bounds word)
+      ;; If point is not within a word, move back to the end of the previous word
+      (unless (thing-at-point 'word t)
+        (skip-syntax-backward " ")
+        (backward-word 1)
+        (forward-word 1))
+      (setq bounds (bounds-of-thing-at-point 'word))
+      (if bounds
+          (progn
+            (setq word (buffer-substring-no-properties (car bounds) (cdr bounds)))
+            (cond
+             ((string= word "true")
+              (goto-char (car bounds))
+              (delete-region (car bounds) (cdr bounds))
+              (insert "false"))
+             ((string= word "false")
+              (goto-char (car bounds))
+              (delete-region (car bounds) (cdr bounds))
+              (insert "true"))
+             (t
+              (message "Word at point is not \"true\" or \"false\": %s" word))))
+        (message "No word found at or before point")))))
+
+;; scratch buffer
+
+(global-set-key (kbd "C-c t") 'toggle-true-false)
+;; NOTE: do *not* do (add-hook 'markdown-mode-hook #'gfm-mode) -- gfm-mode is
+;; derived from markdown-mode, so it re-runs markdown-mode-hook and recurses
+;; until excessive-lisp-nesting, which aborts the rest of the hook (that is
+;; what used to stop jinx-mode from turning on in .md buffers).  .md files
+;; are mapped straight to gfm-mode in auto-mode-alist instead (see the
+;; markdown-mode use-package block above).
+
+
+(defun jkf/ad-timestamp-message (format-string &rest args)
+  "Prepend a timestamp to each message logged in *Messages*."
+  (unless (string-equal format-string "%s%s")   ; skip echo-area-only spam
+    (let ((deactivate-mark nil)
+          (inhibit-read-only t))
+      (with-current-buffer "*Messages*"
+        (goto-char (point-max))
+        (unless (bolp) (newline))
+        (insert (format-time-string "[%F %T.%3N] "))))))
+
+(advice-add 'message :before #'jkf/ad-timestamp-message)
