@@ -126,3 +126,87 @@ the low byte.
   keyboard shortcut). BetterDisplay is a GUI alternative. Matching the
   Windows bindings (Ctrl+Alt+1 / Ctrl+Alt+2, toggle on Ctrl+Alt+M) would be
   nice. When it's done, confirm the real HDMI2 value and update this section.
+
+## clam setup
+
+`clam` is a **MacBook9,1** (12-inch 2016 MacBook) running **Xubuntu 26.04**
+(**XFCE 4.20**, **X11** session — not Wayland, not GNOME). All desktop
+tweaks below are XFCE-specific (`xfconf-query` / `setxkbmap`), not GNOME
+`gsettings`.
+
+### Caps Lock → Control
+
+- Live, no sudo: `setxkbmap -option ctrl:nocaps`.
+- Persistent: `XKBOPTIONS="ctrl:nocaps"` in `/etc/default/keyboard`
+  (applied at every X session start; survives reboot and login manager).
+
+### Command key = Super
+
+On the Apple keyboard under Linux, **Command reports as `Super_L`/`Super_R`**
+(confirmed via `xmodmap -pm`: both sit on `mod4`). So every "Command-X"
+goal below is really a Super-X binding in the `xfce4-keyboard-shortcuts`
+xfconf channel. Option = Alt (`mod1`).
+
+### Command+Tab → cycle all windows
+
+- `/xfwm4/custom/<Super>Tab` = `cycle_windows_key` (full Alt-Tab-style
+  cycling through *all* windows; the Xubuntu default was
+  `switch_window_key`, which only cycles windows of the *same* app).
+- `/xfwm4/custom/<Super><Shift>Tab` = `cycle_reverse_windows_key` (reverse),
+  mirroring the stock `<Alt>Tab` / `<Alt><Shift>Tab` pair.
+
+**Two sharp edges hit while setting this up (both important):**
+
+1. **`setxkbmap` stales xfwm4's key grabs.** Running `setxkbmap -option
+   ctrl:nocaps` rewrites the modifier map, which invalidated xfwm4's
+   existing passive grabs — **Alt+Tab stopped working** until xfwm4
+   re-grabbed. xfwm4 4.20 has no `--reload` flag. Two ways to force a
+   re-grab without logging out: **log out/in**, or **nudge the binding**
+   (write a different value to the shortcut property and then write the
+   wanted value back — xfwm4 re-reads the channel on change and re-grabs).
+   A full logout also works and is the clean reset.
+
+2. **The bare `Super_L`→Whisker binding shadows `Super+Tab`.** Xubuntu
+   binds `Super_L`/`Super_R` directly to `xfce4-popup-whiskermenu` under
+   `/commands/custom/` — which makes **xfsettingsd grab the Super key**,
+   so `Super+Tab` never reaches xfwm4 (while Alt+Tab, and xfsettingsd's own
+   `Super+e` etc., still work). Logging out does **not** fix this — the
+   binding re-grabs Super on every login. Fix: remove the bare bindings and
+   restore tap-to-open with **xcape** (see next).
+
+### Command alone → Whisker menu (xcape)
+
+Because the bare `Super_L` grab has to go (above), tap-to-open is restored
+with `xcape`, which turns a modifier *tap* into a keypress while leaving the
+*held* modifier free as a modifier for `Super+Tab`:
+
+- Removed `/commands/custom/Super_L` and `/commands/custom/Super_R` (the
+  inactive `/commands/default/` keytheme still lists them — that profile
+  isn't active, leave it).
+- Whisker is bound to a neutral combo, **`Ctrl+Escape`**
+  (`/commands/custom/<Primary>Escape` → `xfce4-popup-whiskermenu`; this was
+  already a stock default). Note Ctrl = Caps Lock now, so **Caps+Escape**
+  also opens it.
+- `sudo apt install -y xcape`, then run
+  `xcape -e 'Super_L=Control_L|Escape'` — a quick *tap* of Command fires
+  Ctrl+Esc (opens Whisker); *holding* Command is a plain Super modifier, so
+  `Super+Tab` works. It runs at every login via
+  `~/.config/autostart/xcape.desktop` (`Exec=xcape -e
+  Super_L=Control_L|Escape`); launch it by hand once for the current session.
+- **Order matters.** Freeing the Super key (removing the bare bindings) was
+  *not* enough on its own: `Super+Tab` still didn't fire because xfwm4's grab
+  for it was also stale (gotcha 1). It only started working after the bare
+  `Super_L` grab was gone *and* the `<Super>Tab` binding was re-nudged so
+  xfwm4 re-grabbed it with Super now unobstructed. All three
+  (Command+Tab, Command+Shift+Tab, tap-Command→Whisker) are confirmed
+  working.
+
+### SSH into clam
+
+- Only the ssh *client* ships; the server was installed:
+  `sudo apt install -y openssh-server`, then
+  `sudo systemctl enable --now ssh`.
+- Reach it at `ssh jkf@clam` or `ssh jkf@192.168.4.173` (wifi `wlp2s0`; the
+  DHCP address can change — check with `ip -4 addr`). If `ufw` is ever
+  enabled, `sudo ufw allow ssh`.
+- Prefer key-based auth over passwords.
