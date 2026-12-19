@@ -209,4 +209,12 @@ with `xcape`, which turns a modifier *tap* into a keypress while leaving the
 - Reach it at `ssh jkf@clam` or `ssh jkf@192.168.4.173` (wifi `wlp2s0`; the
   DHCP address can change — check with `ip -4 addr`). If `ufw` is ever
   enabled, `sudo ufw allow ssh`.
-- Prefer key-based auth over passwords.
+- **Key-only auth** is enforced via a drop-in,
+  `/etc/ssh/sshd_config.d/99-hardening.conf` (`PasswordAuthentication no`,
+  `PubkeyAuthentication yes`, `KbdInteractiveAuthentication no`,
+  `PermitRootLogin no`). Authorized keys live in `~/.ssh/authorized_keys`;
+  add one from a machine that can already get in with `ssh-copy-id jkf@clam`.
+  Always confirm `ssh -o PasswordAuthentication=no jkf@clam` works *before*
+  disabling passwords. To revert: `sudo rm
+  /etc/ssh/sshd_config.d/99-hardening.conf && sudo systemctl restart ssh`
+  (the local console is the fallback if ever locked out).
