@@ -201,6 +201,40 @@ with `xcape`, which turns a modifier *tap* into a keypress while leaving the
   (Command+Tab, Command+Shift+Tab, tap-Command→Whisker) are confirmed
   working.
 
+### Window tiling (xfwm4)
+
+xfwm4's built-in tiling is used — no extra tiling WM. Half-screen tiling is
+bound to **Command+arrow** (`<Super>Left`/`Right`/`Up`/`Down` →
+`tile_left_key` etc.; `Up`/`Down` toggle maximize at the extremes). Quarters
+are bound to the numeric keypad (`<Super>KP_7`/`KP_9`/`KP_1`/`KP_3`), which
+this 12″ MacBook lacks a physical keypad for — so from the keyboard only the
+halves are reachable; corners are also reachable by dragging a window into a
+screen corner (`tile_on_move` is on). Dragging to a side edge tiles that
+half, dragging to the top maximizes.
+
+**Stale-grab gotcha (same root cause as gotcha 1 above).** The
+`setxkbmap -option ctrl:nocaps` that `/etc/default/keyboard` applies at X
+session start rewrites the modifier map and invalidates xfwm4's passive key
+grabs. The symptom seen here: `Command+Left` tiled left but `Command+Right`
+did nothing — identical bindings in the `xfce4-keyboard-shortcuts` channel,
+but one grab had gone stale. Fix is the usual nudge: write a throwaway value
+to the shortcut property and then the real one back, so xfwm4 re-reads the
+channel and re-grabs:
+
+```sh
+P='/xfwm4/custom/<Super>Right'
+xfconf-query -c xfce4-keyboard-shortcuts -p "$P" -s tile_right_key_tmp
+xfconf-query -c xfce4-keyboard-shortcuts -p "$P" -s tile_right_key
+```
+
+Made durable with **`clam-xfwm-tile-regrab.sh`** (in this repo), which
+nudges all four `<Super>`+arrow bindings. It runs at every login via
+`~/.config/autostart/clam-xfwm-tile-regrab.desktop` (that `.desktop` lives on
+the machine, not in the repo — same arrangement as `xcape.desktop`). The
+script `sleep 3`s first so it runs *after* setxkbmap and xfwm4's own startup
+grabs have settled. Launch it by hand (`./clam-xfwm-tile-regrab.sh`) to fix a
+running session without logging out.
+
 ### SSH into clam
 
 - Only the ssh *client* ships; the server was installed:
