@@ -2,6 +2,13 @@
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
 
+# Use the OpenSSH agent from the systemd user unit openssh-agent.service
+# (one socket shared by every shell, including tmux and ssh sessions).
+# Load the key once per boot with: ssh-add ~/.ssh/id_ed25519
+if [ -S "$XDG_RUNTIME_DIR/ssh-agent.socket" ]; then
+    export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+fi
+
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
