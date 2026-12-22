@@ -18,6 +18,8 @@ config.launch_menu = {
   { label = 'Luigi (home LAN, shpool main)', args = { win_ssh, '-t', 'home-lan', '~/.local/bin/shpool attach main' } },
   { label = 'Luigi (away, shpool main)', args = { win_ssh, '-t', 'home', '~/.local/bin/shpool attach main' } },
   { label = 'Luigi (home LAN, plain shell)', args = { win_ssh, 'home-lan' } },
+  { label = 'Clam (home LAN, shpool main)', args = { win_ssh, '-t', 'clam', '~/.local/bin/shpool attach main' } },
+  { label = 'Clam (away via Luigi, shpool main)', args = { win_ssh, '-t', 'clam-away', '~/.local/bin/shpool attach main' } },
   { label = 'PowerShell', args = { 'powershell.exe', '-NoLogo' } },
 }
 

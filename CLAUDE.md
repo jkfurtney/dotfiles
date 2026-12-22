@@ -324,6 +324,11 @@ Usage:
     shpool list               # sessions and whether each is attached
     shpool kill main          # end it
 
+**Clam** (the Xubuntu MacBook, see "clam setup" above) has the same shpool
+setup: binary, user units and linger. ssh aliases on the PC: `clam` (LAN
+only) and `clam-away` (`ProxyJump home`, works from anywhere; Clam accepts
+the PC's key directly). Luigi also has its own `clam` alias and key.
+
 From the PC in one step: `ssh -t home-lan '~/.local/bin/shpool attach
 main'` (full path because a command passed to ssh doesn't load
 `~/.profile`, so `~/.local/bin` isn't on PATH). After reattaching to
@@ -337,8 +342,8 @@ installed with `winget install wez.wezterm`). It:
 - opens Git Bash (`C:\Program Files\Git\bin\bash.exe --login -i`) by default;
 - binds **Alt+L** to a launcher (also right-click the `+` tab button) with
   entries for Luigi via `home-lan` or `home`, each going straight into
-  `shpool attach main` using Windows' ssh, plus a plain Luigi shell,
-  Git Bash and PowerShell.
+  `shpool attach main` using Windows' ssh, the same for Clam via `clam` or
+  `clam-away`, plus a plain Luigi shell, Git Bash and PowerShell.
 
 Why WezTerm over Windows Terminal: it can run Git Bash as the default shell
 with tabs and splits, and its config is in a text file kept here. Claude
