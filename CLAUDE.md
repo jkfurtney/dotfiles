@@ -252,3 +252,94 @@ running session without logging out.
   disabling passwords. To revert: `sudo rm
   /etc/ssh/sshd_config.d/99-hardening.conf && sudo systemctl restart ssh`
   (the local console is the fallback if ever locked out).
+
+## Remote sessions on Luigi (ssh, shpool, WezTerm)
+
+**Luigi** is the Ubuntu 24.04 box (36 cores, user `jkf`) used over ssh from
+the Windows PC. Two ssh aliases in `~/.ssh/config` on the PC:
+
+- `home-lan`: Luigi's LAN address, port 22. Use this at home; it goes
+  straight across the LAN.
+- `home`: a dynamic-DNS name and a port forwarded by the router. Works from
+  anywhere. On the home LAN it bounces through the router's public address
+  (hairpin NAT), about 10x slower than `home-lan`.
+
+(This repo is public: keep the real hostname, port and addresses in
+`~/.ssh/config` only, not here.)
+
+### ssh keys: use Windows' OpenSSH, not Git's
+
+The key (`~/.ssh/id_ed25519`) is loaded in the **Windows ssh-agent**
+service. Only Windows' own OpenSSH (`C:\Windows\System32\OpenSSH\ssh.exe`)
+can use that agent. Git's ssh (`C:\Program Files\Git\usr\bin\ssh.exe`),
+which comes first on PATH in Git Bash, can't, and so asks for the
+passphrase (or fails with "Permission denied (publickey)" in batch mode).
+
+- git is set to Windows' ssh via `git config --global core.sshCommand
+  C:/Windows/System32/OpenSSH/ssh.exe`.
+- `~/.bashrc` on the PC (not the `bashrc_windows` in this repo, which is
+  stale and not sourced) aliases `ssh`, `scp` and `ssh-add` to the Windows
+  versions, except when `$TERM_PROGRAM` is `mintty`: Windows console
+  programs misbehave in the classic Git Bash window, so there Git's ssh is
+  kept (and asks for the passphrase).
+- Claude Code automation: call `C:\Windows\System32\OpenSSH\ssh.exe -o
+  BatchMode=yes home-lan ...` explicitly. Pipe multi-line scripts with
+  `ssh.exe home 'bash -s' <<'EOF'` from Bash; PowerShell quoting mangles
+  them. Luigi has no passwordless sudo, so ask the user to run sudo steps.
+
+### Why not tmux: Claude Code lags inside it
+
+Claude Code was sluggish over ssh inside tmux but fine in a plain ssh
+session (network, Luigi's load and CrowdStrike on the PC were all ruled
+out). Upgrading tmux from Ubuntu's 3.4 to 3.8a (built from source into
+`~/.local` on Luigi) and the settings in `.tmux.conf` here (24-bit color,
+synchronized output) helped some but not enough. tmux keeps its own copy of
+the screen and redraws it, which Claude Code's fullscreen renderer suffers
+from. `escape-time 0` additionally made trackpad scrolling print mouse codes
+(`[<65;40;12M`) over slow links, hence 50 ms.
+
+`.tmux.conf` here is a copy of `~/.tmux.conf` on Luigi.
+
+### shpool: persistent sessions without the redraw layer
+
+[shpool](https://github.com/shell-pool/shpool) keeps shells alive across
+disconnects but passes output straight through, so Claude Code is as fast
+as plain ssh and the terminal's own scrollback works. On Luigi:
+
+- Binary: `~/.local/bin/shpool` (0.11.8, prebuilt release from GitHub; no
+  Rust toolchain needed). No config file; defaults are fine.
+- Systemd user units in `~/.config/systemd/user/shpool.{service,socket}`,
+  from the repo's `systemd/` folder with `ExecStart` changed to
+  `%h/.local/bin/shpool daemon`. The socket is enabled and starts the
+  daemon on first use.
+- **Linger is on** (`loginctl enable-linger jkf`), so sessions survive
+  logging out. Without it systemd kills the user's services, shpool and
+  every session in it, when the last ssh connection closes.
+
+Usage:
+
+    shpool attach main        # create or reattach the session "main"
+    # detach: Ctrl+Space then Ctrl+Q (or close the tab / lose the connection)
+    shpool attach -f main     # take over a session still attached elsewhere
+    shpool list               # sessions and whether each is attached
+    shpool kill main          # end it
+
+From the PC in one step: `ssh -t home-lan '~/.local/bin/shpool attach
+main'` (full path because a command passed to ssh doesn't load
+`~/.profile`, so `~/.local/bin` isn't on PATH). After reattaching to
+Claude, Ctrl+L or a window resize makes it redraw.
+
+### WezTerm on the PC
+
+`.wezterm.lua` here is a copy of `~/.wezterm.lua` on the PC (WezTerm
+installed with `winget install wez.wezterm`). It:
+
+- opens Git Bash (`C:\Program Files\Git\bin\bash.exe --login -i`) by default;
+- binds **Alt+L** to a launcher (also right-click the `+` tab button) with
+  entries for Luigi via `home-lan` or `home`, each going straight into
+  `shpool attach main` using Windows' ssh, plus a plain Luigi shell,
+  Git Bash and PowerShell.
+
+Why WezTerm over Windows Terminal: it can run Git Bash as the default shell
+with tabs and splits, and its config is in a text file kept here. Claude
+Code was fine in both once tmux was out of the way.
